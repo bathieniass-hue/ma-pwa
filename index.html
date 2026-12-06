@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Ma PWA</title>
+  <meta name="description" content="Application web progressive avec inscription et données (Supabase)." />
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Ma PWA</h1>
+    <div class="topbar-actions">
+      <button id="btn-installer" class="btn btn-ghost" hidden>Installer</button>
+      <button id="btn-deconnexion" class="btn btn-ghost" hidden>Déconnexion</button>
+    </div>
+  </header>
+
+  <div id="bandeau-horsligne" class="bandeau" hidden>Vous êtes hors ligne. Certaines actions sont indisponibles.</div>
+  <div id="message" class="message" role="status" aria-live="polite" hidden></div>
+
+  <main>
+    <!-- Écran : configuration manquante -->
+    <section id="ecran-config" class="carte" hidden>
+      <h2>Configuration requise</h2>
+      <p>Ouvrez le fichier <code>config.js</code> et collez l'URL et la clé publique de votre projet Supabase.</p>
+    </section>
+
+    <!-- Écran : connexion / inscription -->
+    <section id="ecran-auth" class="carte" hidden>
+      <div class="onglets" role="tablist">
+        <button class="onglet actif" data-onglet="connexion" role="tab">Connexion</button>
+        <button class="onglet" data-onglet="inscription" role="tab">Inscription</button>
+      </div>
+
+      <form id="form-connexion" class="formulaire">
+        <label>Email
+          <input type="email" name="email" autocomplete="email" required />
+        </label>
+        <label>Mot de passe
+          <input type="password" name="password" autocomplete="current-password" required minlength="6" />
+        </label>
+        <button type="submit" class="btn btn-principal">Se connecter</button>
+        <button type="button" id="btn-oubli" class="lien">Mot de passe oublié ?</button>
+      </form>
+
+      <form id="form-inscription" class="formulaire" hidden>
+        <label>Nom complet
+          <input type="text" name="nom" autocomplete="name" required />
+        </label>
+        <label>Email
+          <input type="email" name="email" autocomplete="email" required />
+        </label>
+        <label>Mot de passe (6 caractères minimum)
+          <input type="password" name="password" autocomplete="new-password" required minlength="6" />
+        </label>
+        <button type="submit" class="btn btn-principal">Créer mon compte</button>
+      </form>
+    </section>
+
+    <!-- Écran : nouveau mot de passe (après lien email) -->
+    <section id="ecran-nouveau-mdp" class="carte" hidden>
+      <h2>Nouveau mot de passe</h2>
+      <form id="form-nouveau-mdp" class="formulaire">
+        <label>Nouveau mot de passe
+          <input type="password" name="password" autocomplete="new-password" required minlength="6" />
+        </label>
+        <button type="submit" class="btn btn-principal">Enregistrer</button>
+      </form>
+    </section>
+
+    <!-- Écran : application (utilisateur connecté) -->
+    <section id="ecran-app" hidden>
+      <p class="bienvenue">Bonjour <strong id="nom-utilisateur"></strong></p>
+
+      <form id="form-note" class="carte formulaire">
+        <h2>Nouvelle note</h2>
+        <label>Titre
+          <input type="text" name="titre" required maxlength="120" />
+        </label>
+        <label>Contenu
+          <textarea name="contenu" rows="3" maxlength="2000"></textarea>
+        </label>
+        <button type="submit" class="btn btn-principal">Ajouter</button>
+      </form>
+
+      <h2 class="titre-liste">Mes notes</h2>
+      <ul id="liste-notes" class="liste"></ul>
+      <p id="liste-vide" class="vide" hidden>Aucune note pour l'instant.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
