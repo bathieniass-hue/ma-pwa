@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.1";
 export const $ = (sel) => document.querySelector(sel);
 
 // Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).
@@ -16,7 +16,7 @@ export function el(tag, attrs = {}, ...enfants) {
   return n;
 }
 
-const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "appareil", "erreur", "app"];
+const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "code", "appareil", "erreur", "app"];
 export function afficherEcran(nom) {
   for (const e of ECRANS) $(`#ecran-${e}`).hidden = e !== nom;
   $("#nav").hidden = nom !== "app";
@@ -46,6 +46,12 @@ export function traduireErreur(err) {
   if (/same password/i.test(m)) return "Le nouveau mot de passe doit être différent de l'ancien.";
   if (/row-level security|permission denied|42501/i.test(m)) return "Action non autorisée.";
   if (/limite de 2 comptes/i.test(m)) return "Limite de deux comptes atteinte.";
+  if (/limite de 2 appareils/i.test(m)) return "Ce compte a déjà 2 appareils (maximum). Révoquez-en un depuis un appareil autorisé (Profil > Appareils), puis réessayez.";
+  if (/limite de 4 appareils/i.test(m)) return "Limite de 4 appareils au total atteinte.";
+  if (/trop de demandes d'appareil/i.test(m)) return "Trop de demandes d'appareil. Réessayez plus tard.";
+  if (/réservée à un appareil autorisé/i.test(m)) return "Action réservée à un appareil déjà autorisé.";
+  if (/compte non autorisé/i.test(m)) return "Ce compte n'est pas autorisé à utiliser OnlyUs.";
+  if (/session invalide|déjà liée/i.test(m)) return "Session invalide. Déconnectez-vous puis reconnectez-vous.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Connexion internet impossible.";
   return m;
 }

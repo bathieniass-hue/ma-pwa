@@ -1,10 +1,13 @@
-// Point d'entrée : session, appareil autorisé, navigation.
+// Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
+// L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
+// contourner le frontend ne donne accès à rien.
 import { sb, configOk, cleRefusee } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
 import { chargerProfils } from "./profiles.js";
-import { enregistrerAppareil, statutAppareilActuel } from "./devices.js";
+import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./devices.js";
 import * as auth from "./auth.js";
+import * as verification from "./verification.js";
 import * as home from "./home.js";
 import * as chat from "./chat.js";
 import * as profil from "./profile.js";
@@ -19,6 +22,10 @@ let enCours = false;       // entrée en cours
 let recuperation = /type=recovery/.test(location.hash); // lien « mot de passe oublié »
 let appInitialisee = false;
 let dernierControle = 0;
+let minuteurDemandes = null;
+
+// Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
+const deconnecter = () => sb.auth.signOut({ scope: "local" });
 
 if (cleRefusee) {
   afficherEcran("config");
@@ -36,16 +43,18 @@ function demarrer() {
   auth.init({
     onMotDePasseChange: (user) => { recuperation = false; user ? entrer(user) : afficherEcran("auth"); },
   });
-  $("#btn-appareil-verifier").addEventListener("click", () => state.user && entrer(state.user, true));
-  $("#btn-appareil-quitter").addEventListener("click", () => sb.auth.signOut());
+  verification.init({
+    relancerEntree: () => state.user && entrer(state.user, true),
+    deconnecter,
+  });
   $("#btn-erreur-reessayer").addEventListener("click", async () => {
     const { data } = await sb.auth.getSession();
     data.session ? entrer(data.session.user, true) : afficherEcran("auth");
   });
-  $("#btn-erreur-quitter").addEventListener("click", () => sb.auth.signOut());
+  $("#btn-erreur-quitter").addEventListener("click", deconnecter);
   window.addEventListener("hashchange", route);
   chat.onIncoming(() => { if (vueCourante !== "discussion") $("#pastille-chat").hidden = false; });
-  document.addEventListener("visibilitychange", verifierAppareil);
+  document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); });
 
   sb.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") { recuperation = true; return afficherEcran("nouveau-mdp"); }
@@ -65,30 +74,30 @@ async function entrer(user, forcer = false) {
   try {
     afficherEcran("chargement");
     state.user = user;
+    // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
+    const reg = await enregistrerSession();
+    state.device = reg;
+    if (reg.status === "revoked") { arreterApp(); return verification.afficherRevoque(); }
+    // 2. Code e-mail (obligatoire à chaque nouvelle session)
+    if (!reg.email_verified) { arreterApp(); return verification.afficherCode(reg); }
+    // 3. Nouvel appareil : approbation depuis un appareil déjà autorisé
+    if (reg.status !== "approved") { arreterApp(); return verification.afficherAttente(reg); }
+    // 4. Session autorisée : la base accepte enfin de lire les profils
+    verification.arreter();
     const moi = await chargerProfils();
     if (!moi) {
       toast("Ce compte n'est pas autorisé à utiliser OnlyUs.", "erreur");
-      return await sb.auth.signOut();
+      return await deconnecter();
     }
-    state.device = await enregistrerAppareil();
-    if (state.device.status !== "approved") return barriere(state.device.status);
+    signalerPresence();
     ouvrirApp(user);
   } catch (e) {
+    arreterApp();
     $("#erreur-texte").textContent = traduireErreur(e);
     afficherEcran("erreur");
   } finally {
     enCours = false;
   }
-}
-
-function barriere(statut) {
-  entre = null;
-  chat.stop();
-  $("#appareil-titre").textContent = statut === "revoked" ? "Appareil révoqué" : "Appareil en attente d'approbation";
-  $("#appareil-texte").textContent = statut === "revoked"
-    ? "Cet appareil n'est plus autorisé. Contactez le propriétaire."
-    : "C'est la première connexion depuis cet appareil. Le propriétaire doit l'autoriser (menu Profil > Appareils, depuis un appareil déjà autorisé).";
-  afficherEcran("appareil");
 }
 
 function ouvrirApp(user) {
@@ -102,6 +111,16 @@ function ouvrirApp(user) {
   chat.start();
   afficherEcran("app");
   route();
+  verifierDemandes(true);
+  clearInterval(minuteurDemandes);
+  minuteurDemandes = setInterval(verifierDemandes, 30000);
+}
+
+function arreterApp() {
+  entre = null;
+  chat.stop();
+  clearInterval(minuteurDemandes);
+  $("#pastille-profil").hidden = true;
 }
 
 function route() {
@@ -119,20 +138,30 @@ function route() {
 }
 
 function sortir() {
-  entre = null;
-  chat.stop();
+  arreterApp();
+  verification.arreter();
   reinitialiser();
   $("#pastille-chat").hidden = true;
   if (!recuperation) afficherEcran("auth");
 }
 
-// Si le propriétaire révoque cet appareil pendant que l'app est ouverte
+// Si cet appareil est révoqué pendant que l'app est ouverte (la base bloque déjà les données)
 async function verifierAppareil() {
   if (document.visibilityState !== "visible" || entre === null) return;
   if (Date.now() - dernierControle < 60000) return;
   dernierControle = Date.now();
   try {
-    const statut = await statutAppareilActuel();
-    if (statut !== "approved") barriere(statut);
+    const s = await statutSession();
+    if (s.status === "revoked") { arreterApp(); verification.afficherRevoque(); }
+    else if (s.status !== "approved" || !s.email_verified) entrer(state.user, true);
   } catch { /* hors ligne : on ne bloque pas */ }
+}
+
+// Pastille sur « Profil » quand un nouvel appareil attend votre approbation
+async function verifierDemandes(force = false) {
+  if (entre === null || (!force && document.visibilityState !== "visible")) return;
+  try {
+    const liste = await listerAppareils();
+    $("#pastille-profil").hidden = !liste.some((a) => a.status === "pending");
+  } catch { /* ignore */ }
 }

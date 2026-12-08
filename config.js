@@ -1,8 +1,5 @@
-// Remplacez ces deux valeurs par celles de VOTRE projet Supabase OnlyUs.
-// Supabase > Project Settings > API (ou "API Keys").
-// Seule la clé PUBLIQUE ("anon" ou "publishable") est autorisée ici.
-// La clé secrète "service_role" / "sb_secret_..." ne doit JAMAIS apparaître dans ce dépôt.
+// Clés PUBLIQUES uniquement. La clé secrète "service_role" / "sb_secret_..." ne doit JAMAIS apparaître ici.
 window.APP_CONFIG = {
-  SUPABASE_URL: "https://VOTRE-PROJET.supabase.co",
-  SUPABASE_KEY: "VOTRE_CLE_PUBLIQUE",
+  SUPABASE_URL: "https://vkihrjkqnlnfisslkgmi.supabase.co",
+  SUPABASE_KEY: "sb_publishable_YkOzjZSmOFHZRs91GocWZQ_Uos0I2eo",
 };

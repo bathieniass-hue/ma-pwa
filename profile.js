@@ -2,7 +2,7 @@
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
-import { listerAppareils, definirStatut, estCetAppareil } from "./devices.js";
+import { listerAppareils, approuver, revoquer, estCetAppareil } from "./devices.js";
 import { el, toast, bloquer, traduireErreur, dateCourte, initiale, VERSION } from "./ui.js";
 
 let racine;
@@ -44,17 +44,20 @@ function rendre() {
         form),
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
-        el("p", { class: "discret", text: me.role === "owner"
-          ? "Vous pouvez autoriser ou révoquer les appareils des deux comptes."
-          : "Un nouvel appareil doit être approuvé par le propriétaire." }),
+        el("p", { class: "discret", text:
+          "2 appareils maximum par compte (4 au total). Un nouvel appareil doit être confirmé depuis un appareil déjà autorisé de votre compte." }),
         zoneAppareils),
       el("article", { class: "carte" },
         el("h2", { text: "Sécurité" }),
+        el("ul", { class: "liste-securite" },
+          el("li", { text: "Connexion : mot de passe, puis code à 6 chiffres reçu par e-mail." }),
+          el("li", { text: "Nouvel appareil : confirmation depuis un appareil déjà autorisé." }),
+          el("li", { text: "Les accès sont contrôlés par la base de données : une session non autorisée ne reçoit aucune donnée." })),
         el("div", { class: "note-securite", text:
-          "Vos messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes par des règles d'accès. " +
-          "Le chiffrement de bout en bout n'est PAS encore activé : le service d'hébergement technique peut techniquement lire les messages." })),
+          "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
+          "mais le service d'hébergement technique peut techniquement les lire." })),
       el("article", { class: "carte" },
-        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: () => sb.auth.signOut() }),
+        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: () => sb.auth.signOut({ scope: "local" }) }),
         el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
 }
 
@@ -86,29 +89,59 @@ async function chargerAppareils() {
 }
 
 function ligneAppareil(a) {
-  const proprietaire = a.profiles && a.profiles.display_name ? a.profiles.display_name : "";
   const moi = estCetAppareil(a.id);
-  const boutons = [];
-  if (state.me.role === "owner") {
-    if (a.status !== "approved") boutons.push(el("button", { class: "btn btn-secondaire btn-petit", type: "button", text: "Autoriser", onclick: () => changer(a, "approved") }));
-    if (a.status !== "revoked") boutons.push(el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Révoquer", onclick: () => changer(a, "revoked") }));
+  const entete = el("div", { class: "haut" }, el("strong", { text: a.label + (moi ? " (cet appareil)" : "") }),
+    el("span", { class: `badge ${a.status}`, text: LIBELLES[a.status] || a.status }));
+
+  if (a.status === "pending") {
+    const champ = el("input", { class: "champ-code", name: "code", type: "text", inputmode: "numeric", pattern: "[0-9]{4}",
+      maxlength: "4", required: true, autocomplete: "off", "aria-label": "Code à 4 chiffres affiché sur le nouvel appareil", placeholder: "0000" });
+    const form = el("form", { class: "demande", onsubmit: (e) => { e.preventDefault(); valider(a, champ.value, form); } },
+      el("span", { class: "discret", text: "Saisissez le code affiché sur le nouvel appareil pour l'autoriser." }),
+      champ,
+      el("div", { class: "actions" },
+        el("button", { class: "btn btn-principal btn-petit", type: "submit", text: "Autoriser" }),
+        el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Refuser", onclick: () => retirer(a, true) })));
+    return el("li", { class: "appareil" }, entete, form);
   }
-  return el("li", { class: "appareil" },
-    el("div", { class: "haut" }, el("strong", { text: a.label + (moi ? " (cet appareil)" : "") }),
-      el("span", { class: `badge ${a.status}`, text: LIBELLES[a.status] || a.status })),
-    el("span", { class: "discret", text: `${proprietaire ? proprietaire + " · " : ""}vu ${dateCourte(a.last_seen_at)}` }),
-    boutons.length ? el("div", { class: "actions" }, ...boutons) : null);
+  return el("li", { class: "appareil" }, entete,
+    el("span", { class: "discret", text: `vu ${dateCourte(a.last_seen_at)}` }),
+    el("div", { class: "actions" },
+      el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Révoquer", onclick: () => retirer(a, false) })));
 }
 
-async function changer(a, statut) {
-  const moi = estCetAppareil(a.id);
-  if (statut === "revoked" && !confirm(moi ? "Révoquer CET appareil ? Vous serez déconnecté·e." : "Révoquer cet appareil ?")) return;
+const MSG_APPROB = {
+  wrong_code: "Code incorrect.",
+  locked: "Trop d'essais : la demande est annulée.",
+  not_found: "Demande introuvable ou expirée.",
+  not_pending: "Cette demande n'est plus en attente.",
+  email_not_verified: "Le code e-mail du nouvel appareil n'est pas encore validé.",
+};
+
+async function valider(a, code, form) {
+  bloquer(form, true);
   try {
-    await definirStatut(a.id, statut);
-    if (statut === "revoked" && moi) return sb.auth.signOut();
-    toast(statut === "approved" ? "Appareil autorisé." : "Appareil révoqué.", "succes");
-    chargerAppareils();
+    const r = await approuver(a.id, code.trim());
+    if (r === "approved") toast("Appareil autorisé.", "succes");
+    else toast(MSG_APPROB[r] || "Réponse inattendue.", "erreur");
   } catch (e) {
     toast(traduireErreur(e), "erreur");
   }
+  chargerAppareils();
+}
+
+async function retirer(a, refus) {
+  const moi = estCetAppareil(a.id);
+  const question = refus ? "Refuser cette demande ?"
+    : moi ? "Révoquer CET appareil ? Vous serez déconnecté·e." : "Révoquer cet appareil ?";
+  if (!confirm(question)) return;
+  try {
+    const r = await revoquer(a.id);
+    if (r === "last_device") return toast("Impossible : c'est le dernier appareil autorisé de ce compte.", "erreur");
+    if (r === "revoked" && moi) return sb.auth.signOut({ scope: "local" });
+    toast(r === "revoked" ? (refus ? "Demande refusée." : "Appareil révoqué.") : "Appareil introuvable.", r === "revoked" ? "succes" : "erreur");
+  } catch (e) {
+    toast(traduireErreur(e), "erreur");
+  }
+  chargerAppareils();
 }

@@ -20,7 +20,7 @@
     <button id="btn-installer" class="btn btn-leger" hidden>Installer</button>
   </header>
 
-  <div id="bandeau-horsligne" class="bandeau" hidden>Vous êtes hors ligne. Les messages seront envoyés une fois reconnecté·e.</div>
+  <div id="bandeau-horsligne" class="bandeau" hidden>Vous êtes hors ligne. L'envoi et la lecture des messages sont impossibles tant que la connexion n'est pas rétablie.</div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <main id="contenu">
@@ -59,9 +59,27 @@
       </form>
     </section>
 
+    <section id="ecran-code" class="ecran carte" hidden>
+      <h2>Vérification par e-mail</h2>
+      <p class="discret">Un code à 6 chiffres sera envoyé à <strong id="code-email"></strong>.</p>
+      <p id="code-contexte" class="discret"></p>
+      <div class="actions">
+        <button type="button" id="btn-code-envoyer" class="btn btn-secondaire">Envoyer le code</button>
+      </div>
+      <form id="form-code" class="formulaire" autocomplete="off">
+        <label>Code reçu par e-mail
+          <input type="text" name="code" class="champ-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+        </label>
+        <button type="submit" class="btn btn-principal">Valider</button>
+      </form>
+      <button type="button" id="btn-code-quitter" class="lien">Se déconnecter</button>
+    </section>
+
     <section id="ecran-appareil" class="ecran carte" hidden>
       <h2 id="appareil-titre">Appareil non autorisé</h2>
       <p id="appareil-texte"></p>
+      <p id="appareil-code" class="code-grand" hidden></p>
+      <p id="appareil-expire" class="discret"></p>
       <div class="actions">
         <button id="btn-appareil-verifier" class="btn btn-principal">Vérifier à nouveau</button>
         <button id="btn-appareil-quitter" class="btn btn-secondaire">Se déconnecter</button>
@@ -97,6 +115,7 @@
     <a href="#/profil" data-vue="profil">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>
       <span>Profil</span>
+      <i id="pastille-profil" class="pastille" hidden></i>
     </a>
   </nav>
 

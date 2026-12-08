@@ -1,10 +1,13 @@
-// Registre des appareils. L'état "approuvé" est décidé par la base (trigger + RPC),
-// jamais par le client.
+// Registre des appareils : le CLIENT NE DÉCIDE RIEN.
+// Toutes les décisions (limite de 2 appareils, approbation, accès aux données) sont
+// prises par la base (RPC + RLS, voir supabase/01_schema.sql). Ce module ne fait que
+// les appeler et afficher leur résultat.
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 
 const CLE = "onlyus.deviceKey";
 
+// Identifiant aléatoire propre à ce navigateur. Il n'est jamais stocké en clair côté serveur (hash).
 function cleAppareil() {
   try {
     let k = localStorage.getItem(CLE);
@@ -24,46 +27,51 @@ function libelle() {
   return `${os} · ${nav}`;
 }
 
-export async function enregistrerAppareil() {
+// Lie la session courante à cet appareil. Renvoie { device_id, status, email_verified,
+// confirm_code, expires_at, first_device }. N'ouvre AUCUN accès par elle-même.
+export async function enregistrerSession() {
   const cle = cleAppareil();
   if (!cle) throw new Error("Le stockage local est indisponible : impossible d'identifier cet appareil.");
-
-  let { data, error } = await sb.from("devices").select("id, status, label")
-    .eq("user_id", state.user.id).eq("device_key", cle).maybeSingle();
+  const { data, error } = await sb.rpc("register_device_session", {
+    p_device_key: cle, p_label: libelle(), p_user_agent: navigator.userAgent.slice(0, 300),
+  });
   if (error) throw error;
-
-  if (!data) {
-    const ins = await sb.from("devices")
-      .insert({ device_key: cle, label: libelle(), user_agent: navigator.userAgent.slice(0, 300) })
-      .select("id, status, label").single();
-    if (ins.error) throw ins.error;
-    data = ins.data;
-  } else if (data.status === "approved") {
-    await sb.from("devices").update({ last_seen_at: new Date().toISOString() }).eq("id", data.id);
-  }
   return data;
 }
 
-// Statut actuel de CET appareil ("revoked" si la ligne n'existe plus)
-export async function statutAppareilActuel() {
-  const cle = cleAppareil();
-  const { data, error } = await sb.from("devices").select("status")
-    .eq("user_id", state.user.id).eq("device_key", cle).maybeSingle();
+// État de la session courante : { status: none|pending|approved|revoked, email_verified, confirm_code, ... }
+export async function statutSession() {
+  const { data, error } = await sb.rpc("my_device_status");
   if (error) throw error;
-  return data ? data.status : "revoked";
+  return data;
 }
 
+export async function signalerPresence() {
+  try { await sb.rpc("touch_device"); } catch { /* non bloquant */ }
+}
+
+// Mes appareils actifs (lecture soumise à la RLS : session autorisée uniquement)
 export async function listerAppareils() {
   const { data, error } = await sb.from("devices")
-    .select("id, user_id, label, status, created_at, last_seen_at, profiles!devices_user_id_fkey(display_name)")
+    .select("id, label, status, created_at, last_seen_at")
+    .neq("status", "revoked")
     .order("created_at", { ascending: true });
   if (error) throw error;
   return data;
 }
 
-export async function definirStatut(idAppareil, statut) {
-  const { error } = await sb.rpc("set_device_status", { p_device_id: idAppareil, p_status: statut });
+// Retourne : approved | wrong_code | locked | not_found | not_pending | email_not_verified
+export async function approuver(idAppareil, code) {
+  const { data, error } = await sb.rpc("approve_device", { p_device_id: idAppareil, p_confirm_code: code });
   if (error) throw error;
+  return data;
 }
 
-export const estCetAppareil = (id) => state.device && state.device.id === id;
+// Retourne : revoked | already_revoked | last_device | not_found
+export async function revoquer(idAppareil) {
+  const { data, error } = await sb.rpc("revoke_device", { p_device_id: idAppareil });
+  if (error) throw error;
+  return data;
+}
+
+export const estCetAppareil = (id) => Boolean(state.device && state.device.device_id === id);

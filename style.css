@@ -158,3 +158,9 @@ body.clavier .nav { display: none; }
 code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
+
+/* --- V0.1.1 : double vérification --- */
+.code-grand { font-size: 2.6rem; font-weight: 700; letter-spacing: .35em; text-align: center; color: var(--c700); margin: 14px 0 6px; padding-left: .35em; }
+.champ-code { text-align: center; letter-spacing: .3em; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.demande { display: flex; flex-direction: column; gap: 8px; }
+.liste-securite { margin: 10px 0 12px; padding-left: 18px; font-size: .92rem; display: flex; flex-direction: column; gap: 4px; }
