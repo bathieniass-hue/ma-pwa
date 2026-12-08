@@ -1,63 +1,83 @@
-# Ma PWA : modèle de départ avec Supabase
+# OnlyUs : V0.1
 
-Une application web progressive (PWA) installable, avec :
-- inscription (nom, email, mot de passe) et confirmation par email ;
-- connexion, déconnexion et « mot de passe oublié » ;
-- enregistrement de données : chaque utilisateur crée, voit et supprime ses propres notes ;
-- installation sur l'écran d'accueil et fonctionnement de l'interface hors ligne.
+Application web progressive (PWA) **privée pour deux personnes** : connexion, profils, accueil personnalisé, discussion en temps réel. Thème bleu ciel, installable sur Android.
 
-## Fichiers
+> **État de la sécurité**
+> - Accès réservé à 2 comptes (limite appliquée par la base), RLS sur toutes les tables.
+> - **Le chiffrement de bout en bout n'est PAS implémenté.** Les messages sont protégés en transit (HTTPS) et par RLS, mais lisibles côté serveur. Voir `docs/ARCHITECTURE.md`.
+> - La clé `service_role` n'est nulle part dans ce projet.
 
-| Fichier | Rôle |
+## Contenu
+
+| Fichier / dossier | Rôle |
 |--|--|
-| `index.html` | Structure des écrans |
-| `style.css` | Design adapté au mobile |
-| `app.js` | Logique : inscription, connexion, notes, installation |
-| `config.js` | Vos clés Supabase (à remplir) |
-| `manifest.json` | Nom, couleurs et icônes de la PWA |
-| `sw.js` | Service worker (cache et mode hors ligne) |
-| `schema.sql` | Création de la table et des règles de sécurité |
-| `icons/` | Icônes de l'application |
+| `index.html` | Écrans, navigation, politique CSP |
+| `css/style.css` | Thème bleu ciel |
+| `js/main.js` | Session, appareil autorisé, navigation |
+| `js/auth.js` | Connexion, mot de passe oublié (aucune inscription) |
+| `js/chat.js` | Discussion : envoi, temps réel, rattrapage |
+| `js/home.js`, `js/profile.js` | Accueil, profil, appareils |
+| `js/devices.js`, `js/profiles.js`, `js/supabase.js`, `js/state.js`, `js/ui.js`, `js/pwa.js` | Modules de support |
+| `config.js` | URL + clé **publique** Supabase (à remplir) |
+| `sw.js`, `manifest.json`, `icons/` | PWA |
+| `supabase/01_schema.sql` | Tables, RLS, triggers, temps réel |
+| `supabase/02_verification.sql` | Contrôles et tests RLS |
 
-## Mise en route depuis le téléphone
+## Déploiement pas à pas
 
-### 1. Créer le projet Supabase
-1. Allez sur supabase.com dans Chrome, créez un compte puis un projet (choisissez une région proche, par exemple en Europe).
-2. Ouvrez **SQL Editor** > **New query**, collez le contenu de `schema.sql`, puis touchez **Run**.
+### 1. Projet Supabase dédié
+1. supabase.com > **New project**, nommé `onlyus`, région Europe. Projet indépendant de NioHub.
+2. **Avant** d'exécuter quoi que ce soit : relisez `supabase/01_schema.sql`.
 
-### 2. Brancher vos clés
-1. Dans Supabase, ouvrez **Project Settings** > **API** (ou **API Keys**).
-2. Copiez la **Project URL** et la clé publique (**anon** ou **publishable**).
-3. Collez-les dans `config.js` avec Acode.
+### 2. Verrouiller l'authentification
+Dans **Authentication** (les libellés peuvent varier légèrement) :
+1. **Sign In / Providers** : désactivez **Allow new users to sign up** (aucune inscription publique).
+2. Laissez **Anonymous sign-ins** désactivé.
+3. Réglez la longueur minimale du mot de passe à **12** si l'option est proposée.
 
-Ne mettez jamais la clé `service_role` (secrète) dans le site.
+### 3. Créer les deux comptes (manuellement)
+**Authentication > Users > Add user > Create new user** : email + mot de passe, cochez **Auto Confirm User**.
+Créez **d'abord le compte propriétaire** : le premier profil créé devient `owner`.
+Un troisième compte sera refusé par la base.
 
-### 3. Configurer les redirections email
-Dans **Authentication** > **URL Configuration** :
-- **Site URL** : l'adresse de votre site en ligne (par exemple `https://votre-nom.github.io/ma-pwa/`) ;
-- **Redirect URLs** : ajoutez la même adresse.
+### 4. Exécuter le SQL
+**SQL Editor > New query** : collez `supabase/01_schema.sql` > **Run**. Puis exécutez `02_verification.sql` bloc par bloc et comparez avec les résultats attendus indiqués en commentaire.
 
-Sans ce réglage, les liens des emails de confirmation et de réinitialisation renvoient vers une mauvaise page.
+### 5. Brancher le frontend
+1. **Project Settings > API** : copiez l'URL du projet et la clé **publique** (`anon` ou `publishable`).
+2. Collez-les dans `config.js`. Si vous collez une clé secrète par erreur, l'app la refuse.
 
-### 4. Mettre en ligne
-Envoyez le dossier sur GitHub, puis activez **GitHub Pages** (Settings > Pages > branche `main`). Vous pouvez aussi utiliser Netlify (glisser-déposer du dossier). Une PWA a besoin de HTTPS, et ces hébergeurs le fournissent.
+### 6. Redirections email
+**Authentication > URL Configuration** : Site URL = l'adresse de votre site (ex. `https://VOTRE-NOM.github.io/onlyus/`), et ajoutez-la aux Redirect URLs. Nécessaire pour « mot de passe oublié ».
+Le serveur d'email par défaut de Supabase est très limité : prévoyez un SMTP personnalisé si vous comptez sur cette fonction.
 
-### 5. Installer
-Ouvrez le site dans Chrome. Touchez le bouton **Installer** en haut, ou le menu ⋮ > **Ajouter à l'écran d'accueil**.
+### 7. Hébergement GitHub Pages
+1. Créez un dépôt (privé ou public ; la clé publique peut y figurer, la `service_role` jamais) et envoyez-y **le contenu** de ce dossier à la racine.
+2. **Settings > Pages** > Deploy from a branch > `main` / `/ (root)`.
+3. Attendez l'URL HTTPS (HTTPS est obligatoire pour une PWA).
 
-## Tester en local (facultatif)
-Dans Termux ou dans le terminal d'Acode, depuis le dossier du projet :
-```
-npx serve .
-```
-Ouvrez ensuite `http://localhost:3000`. Le service worker fonctionne aussi sur `localhost`.
+### 8. Installer sur Android
+Ouvrez l'URL dans Chrome, connectez-vous, puis bouton **Installer** (en haut) ou menu ⋮ > **Ajouter à l'écran d'accueil**.
 
-## Personnaliser
-- **Nom et couleurs** : `manifest.json`, la balise `theme-color` dans `index.html`, et les variables en haut de `style.css`.
-- **Après chaque mise à jour** : changez `ma-pwa-v1` en `ma-pwa-v2` dans `sw.js` pour que les téléphones récupèrent la nouvelle version.
-- **Autres données** (produits, commandes...) : copiez le modèle de la table `notes` dans `schema.sql`, avec ses 4 règles de sécurité, puis utilisez `sb.from("ma_table")` dans `app.js`.
-- **Pendant les tests** : vous pouvez désactiver la confirmation email dans **Authentication** > **Sign In / Providers** > **Email** > « Confirm email ». Réactivez-la avant la mise en production.
+### 9. Mise à jour
+Changez `VERSION` dans `sw.js` (ex. `onlyus-v0.1.1`) à chaque modification, sinon les téléphones peuvent garder l'ancienne version.
 
-## Bon à savoir
-- Sur l'offre gratuite, Supabase met le projet en pause après une semaine d'inactivité. Il suffit de le réactiver depuis le tableau de bord.
-- Supabase limite l'envoi d'emails avec son serveur par défaut. Pour un vrai lancement, configurez votre propre serveur SMTP (Brevo, Resend...) dans **Authentication** > **Emails**.
+## Liste de contrôle des tests
+
+- [ ] Connexion du compte 1, puis du compte 2 (autre navigateur ou téléphone).
+- [ ] Le profil de chacun se modifie ; l'autre voit le nouveau nom et statut sur l'Accueil.
+- [ ] Un message envoyé par l'un apparaît chez l'autre **sans recharger**.
+- [ ] Écran verrouillé 1 minute, puis retour : les messages manqués réapparaissent.
+- [ ] Mode avion : bandeau hors ligne ; l'interface s'ouvre ; l'envoi échoue proprement et se relance au toucher.
+- [ ] Un 3e compte est refusé (Authentication > Users).
+- [ ] `02_verification.sql` : blocs A à F conformes ; tests simulés G conformes.
+- [ ] Sans connexion : `/#/discussion` renvoie à l'écran de connexion.
+- [ ] Le 2e appareil du même compte apparaît « En attente » jusqu'à approbation.
+
+## Dépannage
+
+- **Écran blanc** : ouvrez la console (Chrome distant). La balise CSP de `index.html` peut être incriminée ; retirez-la temporairement pour diagnostiquer, puis corrigez et remettez-la.
+- **« Configuration requise »** : `config.js` non rempli.
+- **Messages non temps réel** : vérifiez le bloc F de `02_verification.sql`.
+- **« Appareil en attente »** après réinstallation ou effacement des données : l'identifiant d'appareil est stocké dans le navigateur ; un nouvel identifiant = nouvel appareil à approuver.
+- **Offre gratuite Supabase** : le projet est mis en pause après une période d'inactivité ; réactivez-le depuis le tableau de bord.
