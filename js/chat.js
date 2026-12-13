@@ -3,6 +3,7 @@
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour, initiale } from "./ui.js";
+import { revelerAuDefilement, mouvementReduit } from "./animations.js";
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at";
@@ -16,6 +17,9 @@ let initDone = false;
 let renduUneFois = false;
 let demo = false;              // mode aperçu : aucune requête réseau
 const vus = new Set();         // messages déjà affichés (pour n'animer que les nouveaux)
+const statutsVus = new Map();  // dernier statut affiché, pour animer les changements
+const reveles = new Set();     // messages déjà révélés au défilement
+let observateur = null;        // observateur de défilement de la discussion
 
 // Mode aperçu : alimente la conversation avec des messages fictifs.
 export function activerDemo(messages) {
@@ -116,11 +120,20 @@ export function init(racine) {
 
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.photo, ui.saisie, ui.micro, ui.bouton);
 
-  racine.append(
-    el("div", { class: "chat" },
-      el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
-      ui.fil, ui.form)
-  );
+  ui.entete = el("div", { class: "chat-entete" },
+    ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut)));
+
+  racine.append(el("div", { class: "chat" }, ui.entete, ui.fil, ui.form));
+
+  // L'en-tête se détache doucement dès que le fil commence à défiler.
+  ui.fil.addEventListener("scroll", () => {
+    ui.entete.classList.toggle("ombre", ui.fil.scrollTop > 4);
+  }, { passive: true });
+
+  // Les messages apparaissent au fur et à mesure du défilement.
+  observateur = revelerAuDefilement(ui.fil, {
+    surRevelation: (n) => { if (n.dataset.id) reveles.add(n.dataset.id); },
+  });
 
   const ajuster = () => {
     ui.saisie.style.height = "auto";
@@ -140,8 +153,15 @@ export function init(racine) {
   ui.form.addEventListener("submit", (e) => {
     e.preventDefault();
     const texte = ui.saisie.value;
+    if (!texte.trim()) return;
     ui.saisie.value = "";
     ajuster();
+    // Petit rebond de l'icône d'envoi (une seule fois, pas d'accumulation de classes).
+    if (!mouvementReduit()) {
+      ui.bouton.classList.remove("envoyer--envoi");
+      void ui.bouton.offsetWidth;
+      ui.bouton.classList.add("envoyer--envoi");
+    }
     envoyer(texte);
   });
 
@@ -165,6 +185,10 @@ const LIBELLE_STATUT = { [ENVOYE]: "Envoyé", [DISTRIBUE]: "Distribué", [LU]: "
 // Le bloc heure + coches : sur la même ligne que le texte pour un message court,
 // aligné en bas à droite pour un message long (grille CSS, pas de mesure en JS).
 function metaMessage(m, moi) {
+  const precedent = statutsVus.get(m.id);
+  const change = precedent !== undefined && precedent !== m.statut;
+  statutsVus.set(m.id, m.statut);
+
   if (m.statut === ECHEC) {
     return el("span", { class: "meta echec" }, el("span", { text: "Échec · toucher pour réessayer" }));
   }
@@ -177,7 +201,8 @@ function metaMessage(m, moi) {
     const lu = m.statut === LU;
     const double = m.statut === DISTRIBUE || lu;
     const libelle = LIBELLE_STATUT[m.statut] || LIBELLE_STATUT[ENVOYE];
-    meta.append(el("span", { class: "ticks" + (lu ? " lu" : ""), role: "img", title: libelle, "aria-label": libelle },
+    const classes = "ticks" + (lu ? " lu" : "") + (change ? " ticks--change" : "");
+    meta.append(el("span", { class: classes, role: "img", title: libelle, "aria-label": libelle },
       svg(double ? COCHE_DOUBLE : COCHE_SIMPLE)));
   }
   return meta;
@@ -189,7 +214,7 @@ function elementMessage(m, anime) {
     el("p", { class: "texte", text: m.body }), metaMessage(m, moi));
   const classes = ["msg", moi ? "moi" : "autre"];
   if (!confirme(m)) classes.push(m.statut);
-  const li = el("li", { class: classes.join(" ") }, bulle);
+  const li = el("li", { class: classes.join(" "), "data-id": m.id }, bulle);
   if (anime && !vus.has(m.id)) li.classList.add("msg--nouveau");
   vus.add(m.id);
   if (m.statut === "echec") {
@@ -217,6 +242,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
     frag.append(elementMessage(m, !premierRendu));
   }
   ui.liste.replaceChildren(frag);
+  preparerRevelation();
   ui.vide.hidden = liste.length > 0;
   ui.plus.hidden = !plusAnciens || liste.length === 0;
   majEntete();
@@ -224,6 +250,25 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
 
   if (conserverPosition) fil.scrollTop = ancienTop + (fil.scrollHeight - ancienneHauteur);
   else if (versBas || proche) fil.scrollTop = fil.scrollHeight;
+}
+
+// Ajoute la classe de révélation aux messages : ceux déjà vus restent affichés,
+// les autres apparaissent quand le défilement les atteint.
+function preparerRevelation() {
+  if (!observateur || !ui.liste) return;
+  [...ui.liste.children].forEach((li, i) => {
+    if (!li.classList.contains("msg")) return;
+    const id = li.dataset.id;
+    const dejaVu = (id && reveles.has(id)) || li.classList.contains("msg--nouveau");
+    if (dejaVu) {
+      li.classList.add("revele", "est-revele");
+      if (id) reveles.add(id);
+    } else {
+      li.classList.add("revele");
+      li.style.setProperty("--i", String(Math.min(i, 6)));
+      observateur.observe(li);
+    }
+  });
 }
 
 export function show() {
@@ -296,6 +341,8 @@ export function stop() {
   if (canal) { sb.removeChannel(canal); canal = null; }
   msgs.clear();
   vus.clear();
+  statutsVus.clear();
+  reveles.clear();
   renduUneFois = false;
   plusAnciens = true;
   if (ui.liste) rendre();
