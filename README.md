@@ -25,6 +25,24 @@ Application web progressive (PWA) **privée pour deux personnes** : connexion, p
 | `supabase/01_schema.sql` | Tables, RLS, triggers, temps réel |
 | `supabase/02_verification.sql` | Contrôles et tests RLS |
 
+## Statuts des messages
+
+Dans la discussion, l'heure et la coche tiennent sur la **même ligne que le texte** quand le message est court ; elles passent en bas à droite quand il est long.
+
+| Indicateur | Sens |
+|--|--|
+| horloge | en attente d'envoi |
+| 1 coche | envoyé (enregistré par le serveur) |
+| 2 coches | distribué |
+| 2 coches bleues | lu |
+
+« Distribué » et « lu » ne sont pas encore alimentés par la base : `js/chat.js` lit déjà les colonnes
+`delivered_at` / `read_at` (fonction `statutLigne`), il suffira donc de les ajouter au schéma.
+En attendant, seul « envoyé » est réel ; `?demo=1` fait défiler les quatre états pour les voir.
+
+Les boutons **photo** et **micro** sont visibles mais désactivés : l'envoi de médias dépend de
+Supabase Storage, qui n'est pas encore configuré.
+
 ## Voir le résultat tout de suite
 
 Aucun backend n'est nécessaire pour juger l'interface et les animations.
@@ -93,6 +111,8 @@ garder l'ancienne version, ou le Profil affiche un numéro périmé :
 - [ ] Animation d'ouverture jouée une fois, puis l'écran de connexion apparaît.
 - [ ] Une carte de l'accueil glisse en apparaissant ; un nouveau message rebondit ; rien ne bouge si le téléphone est réglé sur « réduire les animations ».
 - [ ] `?demo=1` : l'interface est complète, le bandeau « Mode aperçu » est visible, aucun envoi ne part.
+- [ ] Un message court affiche heure + coche sur la même ligne ; un message long les laisse en bas à droite.
+- [ ] En aperçu, un message envoyé passe par horloge → 1 coche → 2 coches → 2 coches bleues.
 - [ ] Un 3e compte est refusé (Authentication > Users).
 - [ ] `02_verification.sql` : blocs A à F conformes ; tests simulés G conformes.
 - [ ] Sans connexion : `/#/discussion` renvoie à l'écran de connexion.

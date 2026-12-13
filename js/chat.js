@@ -20,12 +20,26 @@ const vus = new Set();         // messages déjà affichés (pour n'animer que l
 // Mode aperçu : alimente la conversation avec des messages fictifs.
 export function activerDemo(messages) {
   demo = true;
-  for (const m of messages) msgs.set(m.id, { ...m, statut: "ok" });
+  for (const m of messages) msgs.set(m.id, { ...m, statut: m.statut || ENVOYE });
 }
 
 export const onChange = (fn) => ecouteurs.change.add(fn);
 export const onIncoming = (fn) => ecouteurs.entrant.add(fn);
 const notifier = () => ecouteurs.change.forEach((f) => f());
+
+// Cycle de vie d'un message :
+//   envoi (horloge) → envoye (1 coche) → distribue (2 coches) → lu (2 coches bleues)
+// « echec » reste possible à tout moment (toucher la bulle pour réessayer).
+const ENVOI = "envoi", ENVOYE = "envoye", DISTRIBUE = "distribue", LU = "lu", ECHEC = "echec";
+const confirme = (m) => m.statut !== ENVOI && m.statut !== ECHEC;
+
+// Statut déduit d'une ligne serveur. « Distribué » et « lu » deviendront réels
+// d'eux-mêmes le jour où la base exposera delivered_at / read_at : rien à changer ici.
+function statutLigne(row) {
+  if (row.read_at) return LU;
+  if (row.delivered_at) return DISTRIBUE;
+  return ENVOYE;
+}
 
 const ms = (m) => Date.parse(m.created_at);
 const triees = () => [...msgs.values()].sort((a, b) => ms(a) - ms(b) || (a.id < b.id ? -1 : 1));
@@ -37,7 +51,7 @@ export function dernierMessage() {
 // Fusionne une ligne serveur ; renvoie true si le message était inconnu.
 function fusionner(row) {
   const inconnu = !msgs.has(row.id);
-  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok" });
+  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: statutLigne(row) });
   return inconnu;
 }
 
@@ -46,6 +60,29 @@ function signalerEntrants(rows) {
     if (r.sender_id !== state.me.id) ecouteurs.entrant.forEach((f) => f(r));
   }
 }
+
+// ---------- Icônes de statut (SVG, aucun innerHTML) ----------
+const NS = "http://www.w3.org/2000/svg";
+function svg(traits) {
+  const racine = document.createElementNS(NS, "svg");
+  racine.setAttribute("viewBox", "0 0 24 24");
+  racine.setAttribute("aria-hidden", "true");
+  for (const [tag, attrs] of traits) {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    racine.append(n);
+  }
+  return racine;
+}
+const CHEMIN = (d) => ["path", { d }];
+const COCHE_SIMPLE = [CHEMIN("M4.6 12.7 9.5 17.5 19.6 6.9")];
+const COCHE_DOUBLE = [CHEMIN("M1.7 12.6 6 16.8 15.3 7.1"), CHEMIN("M8.9 16.8 10.6 18.5 20.9 7.6")];
+const HORLOGE = [["circle", { cx: 12, cy: 12, r: 8.6 }], CHEMIN("M12 7.3V12l3.4 2.1")];
+const ICONE_PHOTO = [["rect", { x: 3, y: 5, width: 18, height: 14, rx: 3 }],
+  CHEMIN("M3.6 15.4 8.6 10.4 12.6 14.4 15.6 11.4 20.4 16.2"),
+  ["circle", { cx: 8.4, cy: 9.2, r: 1.5 }]];
+const ICONE_MICRO = [["rect", { x: 9, y: 3, width: 6, height: 11, rx: 3 }],
+  CHEMIN("M5.6 11.4a6.4 6.4 0 0 0 12.8 0"), CHEMIN("M12 17.8V21")];
 
 // ---------- Interface ----------
 export function init(racine) {
@@ -67,7 +104,17 @@ export function init(racine) {
   });
   ui.bouton = el("button", { class: "envoyer", type: "submit", "aria-label": "Envoyer" });
   ui.bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
-  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.saisie, ui.bouton);
+  // Photos et messages vocaux : le dessin est en place, l'envoi viendra avec
+  // le stockage Supabase. Les boutons restent donc désactivés et expliqués.
+  const outil = (libelle, icone) => el("button", {
+    class: "outil", type: "button", disabled: true,
+    "aria-label": `${libelle} (bientôt disponible)`,
+    title: "Bientôt disponible : l'envoi de photos et de messages vocaux arrive avec le stockage Supabase.",
+  }, svg(icone));
+  ui.photo = outil("Ajouter une photo", ICONE_PHOTO);
+  ui.micro = outil("Enregistrer un message vocal", ICONE_MICRO);
+
+  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.photo, ui.saisie, ui.micro, ui.bouton);
 
   racine.append(
     el("div", { class: "chat" },
@@ -113,13 +160,36 @@ function statutConnexion(ok) {
   ui.statut.textContent = ok ? "Synchronisé" : "Reconnexion…";
 }
 
+const LIBELLE_STATUT = { [ENVOYE]: "Envoyé", [DISTRIBUE]: "Distribué", [LU]: "Lu" };
+
+// Le bloc heure + coches : sur la même ligne que le texte pour un message court,
+// aligné en bas à droite pour un message long (grille CSS, pas de mesure en JS).
+function metaMessage(m, moi) {
+  if (m.statut === ECHEC) {
+    return el("span", { class: "meta echec" }, el("span", { text: "Échec · toucher pour réessayer" }));
+  }
+  const meta = el("span", { class: "meta" });
+  if (m.statut === ENVOI) {
+    meta.append(el("span", { class: "ticks attente", role: "img", title: "En attente d'envoi", "aria-label": "En attente d'envoi" }, svg(HORLOGE)));
+  }
+  meta.append(el("time", { datetime: m.created_at, text: heure(m.created_at) }));
+  if (moi && m.statut !== ENVOI) {
+    const lu = m.statut === LU;
+    const double = m.statut === DISTRIBUE || lu;
+    const libelle = LIBELLE_STATUT[m.statut] || LIBELLE_STATUT[ENVOYE];
+    meta.append(el("span", { class: "ticks" + (lu ? " lu" : ""), role: "img", title: libelle, "aria-label": libelle },
+      svg(double ? COCHE_DOUBLE : COCHE_SIMPLE)));
+  }
+  return meta;
+}
+
 function elementMessage(m, anime) {
   const moi = m.sender_id === state.me.id;
-  let info = heure(m.created_at);
-  if (m.statut === "envoi") info += " · Envoi…";
-  if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
-  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}` },
-    el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", { text: info })));
+  const bulle = el("div", { class: "bulle" },
+    el("p", { class: "texte", text: m.body }), metaMessage(m, moi));
+  const classes = ["msg", moi ? "moi" : "autre"];
+  if (!confirme(m)) classes.push(m.statut);
+  const li = el("li", { class: classes.join(" ") }, bulle);
   if (anime && !vus.has(m.id)) li.classList.add("msg--nouveau");
   vus.add(m.id);
   if (m.statut === "echec") {
@@ -173,7 +243,7 @@ async function chargerRecents() {
 }
 
 async function chargerAnciens() {
-  const plusVieux = triees().find((m) => m.statut === "ok");
+  const plusVieux = triees().find(confirme);
   if (!plusVieux) return;
   ui.plus.disabled = true;
   const { data, error } = await sb.from("messages").select(COLONNES)
@@ -188,7 +258,7 @@ async function chargerAnciens() {
 // Récupère ce qui a pu être manqué (écran verrouillé, coupure réseau…)
 async function rattraper() {
   if (!demarre) return;
-  const confirmes = [...msgs.values()].filter((m) => m.statut === "ok");
+  const confirmes = [...msgs.values()].filter(confirme);
   try {
     if (!confirmes.length) return await chargerRecents();
     const dernier = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a));
@@ -242,11 +312,24 @@ async function envoyer(texte) {
   // sinon l'animation d'apparition serait remplacée par un second rendu.
   msgs.set(id, {
     id, sender_id: state.me.id, body, created_at: new Date().toISOString(),
-    statut: demo ? "ok" : "envoi",
+    statut: ENVOI,
   });
   rendre({ versBas: true });
   notifier();
-  if (demo) return;
+  if (demo) {
+    // En aperçu, on simule la progression pour montrer les quatre états.
+    const avancer = (statut, delai) => setTimeout(() => {
+      const m = msgs.get(id);
+      if (!m) return;
+      m.statut = statut;
+      rendre();
+      notifier();
+    }, delai);
+    avancer(ENVOYE, 600);
+    avancer(DISTRIBUE, 1500);
+    avancer(LU, 2800);
+    return;
+  }
   await transmettre(id);
 }
 
@@ -261,7 +344,7 @@ async function transmettre(id) {
     actuel.statut = "echec";
     toast(traduireErreur(error), "erreur");
   } else {
-    actuel.statut = "ok";
+    actuel.statut = ENVOYE;
   }
   rendre();
   notifier();
