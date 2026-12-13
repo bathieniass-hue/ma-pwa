@@ -24,6 +24,7 @@ let observateur = null;        // observateur de défilement de la discussion
 // Mode aperçu : alimente la conversation avec des messages fictifs.
 export function activerDemo(messages) {
   demo = true;
+  plusAnciens = false; // rien de plus ancien à charger : pas de requête en aperçu
   for (const m of messages) msgs.set(m.id, { ...m, statut: m.statut || ENVOYE });
 }
 
