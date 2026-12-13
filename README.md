@@ -1,10 +1,10 @@
-# OnlyUs : V0.1
+# OnlyUs : V0.2
 
 Application web progressive (PWA) **privée pour deux personnes** : connexion, profils, accueil personnalisé, discussion en temps réel. Thème bleu ciel, installable sur Android.
 
 > **État de la sécurité**
 > - Accès réservé à 2 comptes (limite appliquée par la base), RLS sur toutes les tables.
-> - **Le chiffrement de bout en bout n'est PAS implémenté.** Les messages sont protégés en transit (HTTPS) et par RLS, mais lisibles côté serveur. Voir `docs/ARCHITECTURE.md`.
+> - **Le chiffrement de bout en bout n'est PAS implémenté.** Les messages sont protégés en transit (HTTPS) et par RLS, mais lisibles côté serveur. Voir `ARCHITECTURE.md`.
 > - La clé `service_role` n'est nulle part dans ce projet.
 
 ## Contenu
@@ -18,10 +18,27 @@ Application web progressive (PWA) **privée pour deux personnes** : connexion, p
 | `js/chat.js` | Discussion : envoi, temps réel, rattrapage |
 | `js/home.js`, `js/profile.js` | Accueil, profil, appareils |
 | `js/devices.js`, `js/profiles.js`, `js/supabase.js`, `js/state.js`, `js/ui.js`, `js/pwa.js` | Modules de support |
+| `js/animations.js` | Écran d'ouverture, transitions, apparitions en cascade |
+| `js/demo.js` | Mode aperçu `?demo=1` : interface complète, données fictives, sans backend |
 | `config.js` | URL + clé **publique** Supabase (à remplir) |
 | `sw.js`, `manifest.json`, `icons/` | PWA |
 | `supabase/01_schema.sql` | Tables, RLS, triggers, temps réel |
 | `supabase/02_verification.sql` | Contrôles et tests RLS |
+
+## Voir le résultat tout de suite
+
+Aucun backend n'est nécessaire pour juger l'interface et les animations.
+
+- **En ligne** : ajoutez `?demo=1` à l'adresse du site, par exemple
+  `https://VOTRE-NOM.github.io/onlyus/?demo=1`.
+  L'accueil, la discussion et le profil s'affichent avec des données fictives, et un bandeau
+  « Mode aperçu » rappelle qu'aucun message n'est réellement envoyé. Le lien **Quitter** revient au site normal.
+- **En local** : les modules ES ne fonctionnent pas en `file://`, il faut un petit serveur.
+
+  ```bash
+  python3 -m http.server 5173
+  # puis ouvrir http://localhost:5173/?demo=1
+  ```
 
 ## Déploiement pas à pas
 
@@ -60,7 +77,11 @@ Le serveur d'email par défaut de Supabase est très limité : prévoyez un SMTP
 Ouvrez l'URL dans Chrome, connectez-vous, puis bouton **Installer** (en haut) ou menu ⋮ > **Ajouter à l'écran d'accueil**.
 
 ### 9. Mise à jour
-Changez `VERSION` dans `sw.js` (ex. `onlyus-v0.1.1`) à chaque modification, sinon les téléphones peuvent garder l'ancienne version.
+Changez la version à **deux endroits** à chaque modification, sinon les téléphones peuvent
+garder l'ancienne version, ou le Profil affiche un numéro périmé :
+
+- `sw.js` → `VERSION` : nom du cache (ex. `onlyus-v0.2.1`) ;
+- `js/ui.js` → `VERSION` : numéro affiché dans le Profil (ex. `0.2.1`).
 
 ## Liste de contrôle des tests
 
@@ -69,6 +90,9 @@ Changez `VERSION` dans `sw.js` (ex. `onlyus-v0.1.1`) à chaque modification, sin
 - [ ] Un message envoyé par l'un apparaît chez l'autre **sans recharger**.
 - [ ] Écran verrouillé 1 minute, puis retour : les messages manqués réapparaissent.
 - [ ] Mode avion : bandeau hors ligne ; l'interface s'ouvre ; l'envoi échoue proprement et se relance au toucher.
+- [ ] Animation d'ouverture jouée une fois, puis l'écran de connexion apparaît.
+- [ ] Une carte de l'accueil glisse en apparaissant ; un nouveau message rebondit ; rien ne bouge si le téléphone est réglé sur « réduire les animations ».
+- [ ] `?demo=1` : l'interface est complète, le bandeau « Mode aperçu » est visible, aucun envoi ne part.
 - [ ] Un 3e compte est refusé (Authentication > Users).
 - [ ] `02_verification.sql` : blocs A à F conformes ; tests simulés G conformes.
 - [ ] Sans connexion : `/#/discussion` renvoie à l'écran de connexion.
@@ -80,4 +104,5 @@ Changez `VERSION` dans `sw.js` (ex. `onlyus-v0.1.1`) à chaque modification, sin
 - **« Configuration requise »** : `config.js` non rempli.
 - **Messages non temps réel** : vérifiez le bloc F de `02_verification.sql`.
 - **« Appareil en attente »** après réinstallation ou effacement des données : l'identifiant d'appareil est stocké dans le navigateur ; un nouvel identifiant = nouvel appareil à approuver.
+- **Ancienne version affichée après une mise à jour** : le service worker sert le cache. Rechargez deux fois, ou videz les données du site (Chrome > Paramètres > Stockage).
 - **Offre gratuite Supabase** : le projet est mis en pause après une période d'inactivité ; réactivez-le depuis le tableau de bord.

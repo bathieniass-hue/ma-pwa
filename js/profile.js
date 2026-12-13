@@ -57,7 +57,8 @@ function rendre() {
           "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
           "mais le service d'hébergement technique peut techniquement les lire." })),
       el("article", { class: "carte" },
-        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: () => sb.auth.signOut({ scope: "local" }) }),
+        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter",
+          onclick: () => (state.demo ? (location.href = location.pathname) : sb.auth.signOut({ scope: "local" })) }),
         el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
 }
 
@@ -80,6 +81,10 @@ async function enregistrer(e) {
 
 async function chargerAppareils() {
   if (!zoneAppareils) return;
+  if (state.demo && state.appareilsDemo) {
+    zoneAppareils.replaceChildren(...state.appareilsDemo.map(ligneAppareil));
+    return;
+  }
   try {
     const liste = await listerAppareils();
     zoneAppareils.replaceChildren(...liste.map(ligneAppareil));
@@ -119,6 +124,13 @@ const MSG_APPROB = {
 };
 
 async function valider(a, code, form) {
+  if (state.demo) {
+    if (code.trim() !== "4718") return toast("Code incorrect. En mode aperçu, utilisez 4718.", "erreur");
+    a.status = "approved";
+    toast("Appareil autorisé (aperçu).", "succes");
+    rendre();
+    return chargerAppareils();
+  }
   bloquer(form, true);
   try {
     const r = await approuver(a.id, code.trim());
@@ -135,6 +147,11 @@ async function retirer(a, refus) {
   const question = refus ? "Refuser cette demande ?"
     : moi ? "Révoquer CET appareil ? Vous serez déconnecté·e." : "Révoquer cet appareil ?";
   if (!confirm(question)) return;
+  if (state.demo) {
+    state.appareilsDemo = state.appareilsDemo.filter((x) => x.id !== a.id);
+    toast(refus ? "Demande refusée (aperçu)." : "Appareil révoqué (aperçu).", "succes");
+    return chargerAppareils();
+  }
   try {
     const r = await revoquer(a.id);
     if (r === "last_device") return toast("Impossible : c'est le dernier appareil autorisé de ce compte.", "erreur");
