@@ -22,6 +22,23 @@ export function cascade(racine, selecteur = ".apparait") {
   });
 }
 
+// Révèle les éléments d'une liste au fur et à mesure du défilement.
+// Renvoie null si le navigateur ne sait pas le faire ou si l'utilisateur
+// préfère moins de mouvement : dans ce cas les éléments restent visibles.
+export function revelerAuDefilement(conteneur, { classe = "est-revele", surRevelation } = {}) {
+  if (!conteneur || mouvementReduit() || !("IntersectionObserver" in window)) return null;
+  let observateur = null;
+  observateur = new IntersectionObserver((entrees) => {
+    for (const e of entrees) {
+      if (!e.isIntersecting) continue;
+      e.target.classList.add(classe);
+      if (observateur) observateur.unobserve(e.target);
+      if (surRevelation) surRevelation(e.target);
+    }
+  }, { root: conteneur, threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+  return observateur;
+}
+
 // Rejoue l'animation d'entrée d'une vue (accueil, discussion, profil).
 export function animerVue(element) {
   if (!element || mouvementReduit()) return;

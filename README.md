@@ -113,6 +113,9 @@ garder l'ancienne version, ou le Profil affiche un numéro périmé :
 - [ ] `?demo=1` : l'interface est complète, le bandeau « Mode aperçu » est visible, aucun envoi ne part.
 - [ ] Un message court affiche heure + coche sur la même ligne ; un message long les laisse en bas à droite.
 - [ ] En aperçu, un message envoyé passe par horloge → 1 coche → 2 coches → 2 coches bleues.
+- [ ] Envoi : la bulle part du côté de son auteur, la coche se dessine, l'icône d'envoi fait une onde.
+- [ ] Défilement : les anciens messages se posent en apparaissant et l'en-tête prend une ombre.
+- [ ] Avec « réduire les animations » activé : aucun mouvement, tout reste lisible.
 - [ ] Un 3e compte est refusé (Authentication > Users).
 - [ ] `02_verification.sql` : blocs A à F conformes ; tests simulés G conformes.
 - [ ] Sans connexion : `/#/discussion` renvoie à l'écran de connexion.
