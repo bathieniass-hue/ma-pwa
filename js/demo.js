@@ -27,10 +27,11 @@ export function preparerDemo() {
 
   activerDemo([
     { id: "demo-m1", sender_id: AUTRE.id, body: "Bien arrivé au bureau ?", created_at: ilYA(140) },
-    { id: "demo-m2", sender_id: MOI.id, body: "Oui, à l'instant. Le trajet était calme ce matin.", created_at: ilYA(133) },
+    { id: "demo-m2", sender_id: MOI.id, body: "Oui, à l'instant. Le trajet était calme ce matin.", created_at: ilYA(133), statut: "distribue" },
     { id: "demo-m3", sender_id: AUTRE.id, body: "Tant mieux. On mange ensemble ce soir ?", created_at: ilYA(96) },
-    { id: "demo-m4", sender_id: MOI.id, body: "Avec plaisir, je rentre vers 19 h.", created_at: ilYA(88) },
+    { id: "demo-m4", sender_id: MOI.id, body: "Avec plaisir, je rentre vers 19 h.", created_at: ilYA(88), statut: "lu" },
     { id: "demo-m5", sender_id: AUTRE.id, body: "Je m'occupe du dîner alors 🍲", created_at: ilYA(21) },
+    { id: "demo-m6", sender_id: MOI.id, body: "Cc", created_at: ilYA(14), statut: "envoye" },
   ]);
 
   afficherBandeau();

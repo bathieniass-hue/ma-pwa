@@ -128,13 +128,34 @@ body.clavier .nav { display: none; }
 .jour { align-self: center; margin: 12px 0 4px; padding: 3px 12px; border-radius: 99px; font-size: .75rem; font-weight: 600; color: var(--c700); background: var(--c100); }
 .msg { display: flex; max-width: 100%; }
 .msg.moi { justify-content: flex-end; }
-.bulle { max-width: 82%; padding: 8px 12px 6px; border-radius: 18px; box-shadow: 0 1px 2px rgba(12, 74, 110, .08); }
+.bulle {
+  max-width: 82%; padding: 7px 11px 6px; border-radius: 18px; box-shadow: 0 1px 2px rgba(12, 74, 110, .08);
+  display: grid; grid-template-columns: 1fr auto; align-items: end; column-gap: 8px;
+}
+.bulle .texte { min-width: 0; }
 .bulle p { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
-.bulle small { display: block; margin-top: 2px; font-size: .7rem; text-align: right; opacity: .75; }
+/* Heure + coches : collées au texte pour un message court, en bas à droite sinon */
+.bulle .meta {
+  display: inline-flex; align-items: center; gap: 3px; align-self: end;
+  white-space: nowrap; font-size: .68rem; line-height: 1.15;
+  padding-bottom: 1px; font-variant-numeric: tabular-nums;
+}
+.autre .meta { color: var(--gris); }
+.moi .meta { color: rgba(3, 105, 161, .78); }
+.bulle .meta.echec { grid-column: 1 / -1; justify-self: end; color: var(--erreur); font-weight: 600; }
+.ticks { display: inline-flex; align-items: center; color: inherit; }
+.ticks svg {
+  width: 15px; height: 15px; fill: none; stroke: currentColor;
+  stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round;
+}
+.moi .ticks { color: rgba(3, 105, 161, .85); }
+.moi .ticks.lu { color: #1d4ed8; }
+.ticks.attente { animation: attente-pouls 1.7s ease-in-out infinite; }
+@keyframes attente-pouls { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 .moi .bulle { background: linear-gradient(160deg, var(--c200), var(--c300)); color: var(--c900); border-bottom-right-radius: 6px; }
 .autre .bulle { background: #fff; border: 1px solid var(--bordure); border-bottom-left-radius: 6px; }
 .msg.echec .bulle { background: #fee2e2; color: var(--erreur); cursor: pointer; }
-.msg.envoi .bulle { opacity: .7; }
+.msg.envoi .bulle { opacity: .9; }
 .vide { text-align: center; color: var(--gris); padding: 40px 16px; }
 .plus { display: block; margin: 0 auto 8px; }
 .composer {
@@ -146,6 +167,15 @@ body.clavier .nav { display: none; }
 .envoyer { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--c600); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .envoyer:active { background: var(--c700); }
 .envoyer svg { width: 22px; height: 22px; fill: currentColor; }
+.outil {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; background: var(--c100); color: var(--c700);
+}
+.outil svg {
+  width: 22px; height: 22px; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.outil[disabled] { opacity: .45; cursor: not-allowed; }
 
 /* --- Profil / appareils --- */
 .liste { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
@@ -272,5 +302,5 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
   .splash-nom span, .splash-sous { opacity: 1; }
   .ecran--entree, .vue--entree, .apparait, .msg--nouveau, .toast--entree { animation: none; }
   .btn, .tuile, .nav a, .envoyer { transition: none; }
-  .squelette { animation: none; }
+  .squelette, .ticks.attente { animation: none; }
 }
