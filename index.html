@@ -15,6 +15,19 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body data-ecran="chargement">
+  <!-- Écran d'ouverture : entièrement en CSS, il s'affiche avant même le chargement
+       des modules puis disparaît tout seul (même si le JavaScript échoue). -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-contenu">
+      <svg class="splash-logo" viewBox="0 0 120 120">
+        <circle class="anneau a1" cx="46" cy="60" r="26" />
+        <circle class="anneau a2" cx="74" cy="60" r="26" />
+      </svg>
+      <p class="splash-nom"><span>Only</span><span>Us</span></p>
+      <p class="splash-sous">Notre espace, rien qu'à nous deux</p>
+    </div>
+  </div>
+
   <header class="topbar">
     <h1 class="marque"><span class="marque-logo" aria-hidden="true"></span>OnlyUs</h1>
     <button id="btn-installer" class="btn btn-leger" hidden>Installer</button>

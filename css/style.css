@@ -164,3 +164,113 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .champ-code { text-align: center; letter-spacing: .3em; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
 .demande { display: flex; flex-direction: column; gap: 8px; }
 .liste-securite { margin: 10px 0 12px; padding-left: 18px; font-size: .92rem; display: flex; flex-direction: column; gap: 4px; }
+
+/* ==========================================================================
+   V0.2 : animations et micro-interactions
+   Tout est désactivable via la requête système « réduire les animations ».
+   ========================================================================== */
+
+/* --- 1. Écran d'ouverture ------------------------------------------------ */
+.splash {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 0%, #fff 0%, var(--c100) 45%, var(--c200) 100%);
+  animation: splash-sortie 620ms cubic-bezier(.4, 0, .2, 1) 1750ms forwards;
+}
+.splash-contenu { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.splash-logo { width: 128px; height: 128px; animation: logo-apparait 900ms cubic-bezier(.2, .8, .2, 1) both; }
+.anneau {
+  fill: none; stroke: var(--c600); stroke-width: 9; stroke-linecap: round;
+  stroke-dasharray: 164; stroke-dashoffset: 164;
+  animation: anneau-trace 760ms cubic-bezier(.65, 0, .35, 1) forwards;
+}
+.anneau.a2 { animation-delay: 150ms; }
+.splash-nom {
+  display: flex; overflow: hidden; font-size: 2rem; font-weight: 800;
+  letter-spacing: .01em; color: var(--c700); line-height: 1.1;
+}
+.splash-nom span { display: inline-block; animation: lettre-monte 640ms cubic-bezier(.2, .8, .2, 1) both; }
+.splash-nom span:nth-child(1) { animation-delay: 500ms; }
+.splash-nom span:nth-child(2) { animation-delay: 580ms; }
+.splash-sous { color: var(--c700); font-size: .95rem; animation: fondu 700ms ease 900ms both; }
+
+@keyframes anneau-trace { to { stroke-dashoffset: 0; } }
+@keyframes logo-apparait { from { opacity: 0; transform: scale(.82) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes lettre-monte { from { opacity: 0; transform: translateY(115%); } to { opacity: 1; transform: none; } }
+@keyframes fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes splash-sortie { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }
+
+/* --- 2. Transitions d'écran et de vue ----------------------------------- */
+.ecran--entree { animation: ecran-entree 320ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes ecran-entree { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.vue--entree { animation: vue-entree 280ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes vue-entree { from { opacity: 0; transform: translateY(6px) scale(.995); } to { opacity: 1; transform: none; } }
+
+/* --- 3. Apparition en cascade (cartes de l'accueil) --------------------- */
+.apparait { animation: apparait 440ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes apparait { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* --- 4. Messages, toasts, pastilles ------------------------------------- */
+.msg--nouveau { animation: bulle-entree 280ms cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes bulle-entree { from { opacity: 0; transform: translateY(8px) scale(.96); } to { opacity: 1; transform: none; } }
+
+.toast--entree { animation: toast-entree 260ms cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes toast-entree { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+.pastille { animation: pastille-pouls 2.4s ease-in-out infinite; }
+@keyframes pastille-pouls { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .55); } 50% { box-shadow: 0 0 0 5px rgba(239, 68, 68, 0); } }
+
+/* --- 5. Retour tactile des éléments interactifs -------------------------- */
+.btn, .tuile, .nav a, .envoyer { transition: transform 140ms ease, background-color 160ms ease, opacity 160ms ease; }
+.btn:active, .tuile:active, .envoyer:active { transform: scale(.97); }
+.nav a:active svg { transform: scale(.9); }
+.nav svg { transition: transform 160ms ease; }
+
+/* --- 6. Accueil V0.2 ---------------------------------------------------- */
+.accueil-entete { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.accueil-entete .date-jour { margin-top: 4px; font-size: .9rem; color: var(--gris); text-transform: capitalize; }
+.avatar.grand-avatar { width: 62px; height: 62px; font-size: 1.45rem; background: linear-gradient(160deg, var(--c200), var(--c400)); color: #fff; }
+.carte-moitie .ligne { gap: 14px; }
+.moitie-texte { min-width: 0; }
+.moitie-texte .nom-partenaire { display: block; font-size: 1.12rem; }
+.moitie-texte .statut-texte { display: block; color: var(--gris); font-size: .92rem; overflow-wrap: anywhere; }
+.carte-moitie.attente { border: 1px dashed var(--c300); background: linear-gradient(180deg, #fff, var(--c50)); }
+.apercu-meta { display: flex; align-items: center; gap: 6px; font-size: .88rem; color: var(--gris); }
+.apercu-meta strong { color: var(--c700); }
+.carte-message .apercu { -webkit-line-clamp: 3; }
+
+.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tuile {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px;
+  background: var(--carte); border-radius: var(--rayon); box-shadow: var(--ombre);
+  color: var(--c900); text-decoration: none; border: 1px solid transparent;
+}
+.tuile:hover { border-color: var(--c200); }
+.tuile .icone { width: 26px; height: 26px; color: var(--c600); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.tuile strong { font-size: .98rem; }
+.tuile small { color: var(--gris); font-size: .82rem; line-height: 1.3; }
+.carte-securite { display: flex; gap: 10px; align-items: flex-start; background: var(--c50); border: 1px solid var(--c200); box-shadow: none; }
+.carte-securite p { font-size: .86rem; color: var(--c900); }
+.carte-securite a { color: var(--c700); font-weight: 600; }
+
+.squelette { height: 1rem; border-radius: 8px; background: linear-gradient(90deg, var(--c100) 25%, var(--c50) 50%, var(--c100) 75%); background-size: 200% 100%; animation: scintille 1.3s linear infinite; }
+@keyframes scintille { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* --- 7. Bandeau du mode aperçu ------------------------------------------ */
+.demo-bandeau {
+  flex: none; display: flex; gap: 8px; align-items: center; justify-content: center;
+  background: #fef3c7; color: var(--avert); padding: 7px 12px; font-size: .84rem; text-align: center;
+}
+.demo-bandeau a { color: var(--avert); font-weight: 700; }
+
+/* --- 8. Respect de « réduire les animations » --------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .splash { animation: splash-sortie 200ms linear 350ms forwards; }
+  .splash-logo, .anneau, .splash-nom span, .splash-sous, .pastille { animation: none; }
+  .anneau { stroke-dashoffset: 0; }
+  .splash-nom span, .splash-sous { opacity: 1; }
+  .ecran--entree, .vue--entree, .apparait, .msg--nouveau, .toast--entree { animation: none; }
+  .btn, .tuile, .nav a, .envoyer { transition: none; }
+  .squelette { animation: none; }
+}

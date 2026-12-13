@@ -13,6 +13,15 @@ let canal = null;
 let demarre = false;
 let plusAnciens = true;
 let initDone = false;
+let renduUneFois = false;
+let demo = false;              // mode aperçu : aucune requête réseau
+const vus = new Set();         // messages déjà affichés (pour n'animer que les nouveaux)
+
+// Mode aperçu : alimente la conversation avec des messages fictifs.
+export function activerDemo(messages) {
+  demo = true;
+  for (const m of messages) msgs.set(m.id, { ...m, statut: "ok" });
+}
 
 export const onChange = (fn) => ecouteurs.change.add(fn);
 export const onIncoming = (fn) => ecouteurs.entrant.add(fn);
@@ -104,13 +113,15 @@ function statutConnexion(ok) {
   ui.statut.textContent = ok ? "Synchronisé" : "Reconnexion…";
 }
 
-function elementMessage(m) {
+function elementMessage(m, anime) {
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "envoi") info += " · Envoi…";
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}` },
     el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", { text: info })));
+  if (anime && !vus.has(m.id)) li.classList.add("msg--nouveau");
+  vus.add(m.id);
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
@@ -127,17 +138,19 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   const ancienTop = fil.scrollTop;
 
   const liste = triees();
+  const premierRendu = !renduUneFois;
   const frag = document.createDocumentFragment();
   let jourPrec = "";
   for (const m of liste) {
     const j = jour(m.created_at);
     if (j !== jourPrec) { frag.append(el("li", { class: "jour", text: j })); jourPrec = j; }
-    frag.append(elementMessage(m));
+    frag.append(elementMessage(m, !premierRendu));
   }
   ui.liste.replaceChildren(frag);
   ui.vide.hidden = liste.length > 0;
   ui.plus.hidden = !plusAnciens || liste.length === 0;
   majEntete();
+  renduUneFois = true;
 
   if (conserverPosition) fil.scrollTop = ancienTop + (fil.scrollHeight - ancienneHauteur);
   else if (versBas || proche) fil.scrollTop = fil.scrollHeight;
@@ -191,6 +204,7 @@ export async function start() {
   if (demarre) return;
   demarre = true;
   statutConnexion(false);
+  if (demo) { statutConnexion(true); rendre({ versBas: true }); notifier(); return; }
   try { await chargerRecents(); }
   catch (e) { toast(traduireErreur(e), "erreur"); }
 
@@ -211,6 +225,8 @@ export function stop() {
   demarre = false;
   if (canal) { sb.removeChannel(canal); canal = null; }
   msgs.clear();
+  vus.clear();
+  renduUneFois = false;
   plusAnciens = true;
   if (ui.liste) rendre();
   notifier();
@@ -222,9 +238,15 @@ async function envoyer(texte) {
   if (!body) return;
   if (body.length > 4000) return toast("Message trop long (4000 caractères maximum).", "erreur");
   const id = crypto.randomUUID(); // id fixé par le client : pas de doublon avec l'écho temps réel
-  msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi" });
+  // En mode aperçu, le message est immédiatement « envoyé » : aucun rendu supplémentaire,
+  // sinon l'animation d'apparition serait remplacée par un second rendu.
+  msgs.set(id, {
+    id, sender_id: state.me.id, body, created_at: new Date().toISOString(),
+    statut: demo ? "ok" : "envoi",
+  });
   rendre({ versBas: true });
   notifier();
+  if (demo) return;
   await transmettre(id);
 }
 

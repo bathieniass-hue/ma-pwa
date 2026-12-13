@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.1.1";
+export const VERSION = "0.2.0";
 export const $ = (sel) => document.querySelector(sel);
 
 // Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).
@@ -17,10 +17,24 @@ export function el(tag, attrs = {}, ...enfants) {
 }
 
 const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "code", "appareil", "erreur", "app"];
+
 export function afficherEcran(nom) {
-  for (const e of ECRANS) $(`#ecran-${e}`).hidden = e !== nom;
+  for (const e of ECRANS) {
+    const ecran = $(`#ecran-${e}`);
+    const actif = e === nom;
+    ecran.hidden = !actif;
+    if (actif) animerEntree(ecran);
+  }
   $("#nav").hidden = nom !== "app";
   document.body.dataset.ecran = nom;
+}
+
+// Petite animation d'apparition, sauf si l'utilisateur préfère moins de mouvement.
+function animerEntree(element) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  element.classList.remove("ecran--entree");
+  void element.offsetWidth; // force le redémarrage de l'animation
+  element.classList.add("ecran--entree");
 }
 
 let minuteur;
@@ -29,6 +43,9 @@ export function toast(texte, type = "info") {
   t.textContent = texte;
   t.className = `toast ${type}`;
   t.hidden = false;
+  t.classList.remove("toast--entree");
+  void t.offsetWidth; // rejoue l'animation d'entrée à chaque message
+  t.classList.add("toast--entree");
   clearTimeout(minuteur);
   minuteur = setTimeout(() => (t.hidden = true), 5000);
 }
@@ -77,3 +94,18 @@ export function dateCourte(iso) {
 }
 
 export const initiale = (nom) => (nom || "?").trim().charAt(0).toUpperCase() || "?";
+
+// Date longue en français, pour l'en-tête de l'accueil.
+export const dateLongue = (d = new Date()) => fmtJour.format(d);
+
+// Écart lisible avec maintenant : « à l'instant », « il y a 5 min », « hier »…
+export function depuis(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const secondes = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (secondes < 45) return "à l'instant";
+  if (secondes < 3600) return `il y a ${Math.max(1, Math.round(secondes / 60))} min`;
+  const heures = Math.round(secondes / 3600);
+  if (heures < 24 && cleJour(new Date(t)) === cleJour(new Date())) return `il y a ${heures} h`;
+  return jour(iso);
+}

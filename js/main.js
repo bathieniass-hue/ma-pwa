@@ -12,7 +12,10 @@ import * as home from "./home.js";
 import * as chat from "./chat.js";
 import * as profil from "./profile.js";
 import { initPWA } from "./pwa.js";
+import { initOuverture, animerVue } from "./animations.js";
+import { estDemo, preparerDemo } from "./demo.js";
 
+initOuverture();
 initPWA();
 
 const VUES = { accueil: home, discussion: chat, profil };
@@ -27,7 +30,14 @@ let minuteurDemandes = null;
 // Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
 const deconnecter = () => sb.auth.signOut({ scope: "local" });
 
-if (cleRefusee) {
+// Routeur actif dès le départ : en mode aperçu, la navigation n'attend pas de session.
+window.addEventListener("hashchange", route);
+
+// Le mode aperçu ne dépend d'aucun backend : il est testé avant la configuration.
+if (estDemo()) {
+  preparerDemo();
+  ouvrirApp(state.user);
+} else if (cleRefusee) {
   afficherEcran("config");
   $("#ecran-config").querySelector("p").textContent =
     "Clé refusée : il s'agit d'une clé SECRÈTE (service_role). Utilisez uniquement la clé publique (anon / publishable).";
@@ -52,7 +62,6 @@ function demarrer() {
     data.session ? entrer(data.session.user, true) : afficherEcran("auth");
   });
   $("#btn-erreur-quitter").addEventListener("click", deconnecter);
-  window.addEventListener("hashchange", route);
   chat.onIncoming(() => { if (vueCourante !== "discussion") $("#pastille-chat").hidden = false; });
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); });
 
@@ -128,6 +137,7 @@ function route() {
   const nom = location.hash.replace(/^#\/?/, "");
   vueCourante = VUES[nom] ? nom : "accueil";
   for (const n of Object.keys(VUES)) $(`#vue-${n}`).hidden = n !== vueCourante;
+  animerVue($(`#vue-${vueCourante}`));
   document.querySelectorAll("#nav a").forEach((a) => {
     const actif = a.dataset.vue === vueCourante;
     a.classList.toggle("actif", actif);
